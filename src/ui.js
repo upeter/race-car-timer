@@ -8,14 +8,9 @@ export function formatTime(seconds) {
   return `${minutes}:${whole}.${fraction}`;
 }
 
-export function hueToCss(hue) {
-  return `hsl(${Math.round(hue)} 90% 55%)`;
-}
-
-// The sticker colour the camera saw. Cars stored before it was measured
-// only have a hue.
+// The sticker colour the camera saw.
 export function carColor(car) {
-  return car.color ?? hueToCss(car.hue);
+  return car.color ?? '#888888';
 }
 
 // "+0.78" behind on the same lap, "+2 laps" when lapped, "" for the leader.

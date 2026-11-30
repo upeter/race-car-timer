@@ -34,7 +34,8 @@
     unit "s". Range 1 to 30 s, step 0.5 s.
   - One line of help text: "A car that stays in the gate does not count
     again for this time."
-- The "Minimum lap" slider leaves the Settings panel.
+- The "Minimum lap" slider leaves the Settings panel. The panel is then
+  empty, so it and its **Settings** link are removed.
 - The Ready screen summary does not show the cooldown.
 
 ## 2. Sticker colours
@@ -79,11 +80,13 @@ made when the baseline is captured or loaded. `presence` does not change.
 
 ### Adding a car (`src/calibrate.js`)
 
-`calibrateCar({ baseline, baselineLab, frame, existingCars, lab = null })`:
+`calibrateCar({ baseline, frame, existingCars, lab = null })`:
 
 1. Take the changed pixels (rule 1 above).
 2. Without `lab` (the automatic way): give each changed pixel to the nearest
-   palette colour within `PALETTE_RADIUS` (35). The palette colour with the
+   palette colour within `PALETTE_RADIUS` (35). A pixel that is nearer to a
+   neutral colour (white, a grey or black) than to its palette colour is
+   car body, tyre or shadow and is left out. The palette colour with the
    most pixels wins. Its pixels must be at least `MIN_NOTE_FRACTION` (0.02)
    of the zone, or the result is `no-note`. The reference is the mean Lab of
    the winning pixels.
@@ -93,6 +96,8 @@ made when the baseline is captured or loaded. `presence` does not change.
 4. `radius` = `min(MAX_RADIUS, FLOOR_FACTOR × distance(reference, floor))`
    with `MAX_RADIUS` 30, `FLOOR_FACTOR` 0.6 and floor = the mean Lab of the
    baseline. A radius below `MIN_RADIUS` (6) gives `too-close-to-floor`.
+   Only a tapped colour can get there: the automatic way does not find a
+   sticker with the floor's colour and gives `no-note`.
 5. Refine once: the reference becomes the mean Lab of the changed pixels
    within `radius` of it.
 6. A reference nearer than `MIN_SEPARATION` (20) to another car's `lab` gives
@@ -134,7 +139,7 @@ The messages for the three failures stay as they are.
 - `test/calibrate.test.js`: each palette colour on a white baseline gives a
   car; four palette colours can be added in turn (including orange with
   yellow and pink with red); the same colour twice gives `too-close-to-car`;
-  a sticker of the floor's colour gives `too-close-to-floor`; an empty zone
+  a tapped sticker of the floor's colour gives `too-close-to-floor`; an empty zone
   gives `no-note`; a tapped `lab` is used.
 - `test/storage.test.js`: `cooldown` defaults to 5 when only `minLapTime` is
   saved; cars without `lab` are dropped.

@@ -1,13 +1,28 @@
 import assert from 'node:assert/strict';
 
-// Colours as the camera might see them. Hues: FLOOR 33°, PINK 329°,
-// GREEN 135°, BLUE 221°, ORANGE 33°. GREY is not saturated.
-export const FLOOR = [200, 160, 110];
-export const PINK = [255, 60, 160];
-export const GREEN = [40, 200, 80];
-export const BLUE = [40, 100, 230];
-export const ORANGE = [255, 140, 0];
+// The white paper strip, a wood floor, and what is not a sticker: a grey car
+// body, a black tyre and a shadow on the paper.
+export const PAPER = [240, 240, 238];
+export const WOOD = [200, 160, 110];
 export const GREY = [130, 130, 135];
+export const TYRE = [25, 25, 28];
+export const SHADOW = [170, 170, 170];
+
+// The stickers as printed.
+export const PINK = [0xee, 0xc8, 0xc8];
+export const BLUE = [0x45, 0x58, 0xa5];
+export const YELLOW = [0xed, 0xdc, 0x50];
+export const PURPLE = [0xae, 0x78, 0xac];
+export const ORANGE = [0xd5, 0x84, 0x33];
+export const GREEN = [0x52, 0xa0, 0x52];
+export const RED = [0xd0, 0x35, 0x3c];
+export const STICKERS = { PINK, BLUE, YELLOW, PURPLE, ORANGE, GREEN, RED };
+
+// A sticker as a camera with a colour cast and other exposure might see it.
+export function shifted([r, g, b]) {
+  const clamp = (value) => Math.max(0, Math.min(255, Math.round(value)));
+  return [clamp(r * 0.92 + 6), clamp(g * 0.9), clamp(b * 0.85 + 4)];
+}
 
 // mix([[800, FLOOR], [200, PINK]]) → RGBA buffer of 1000 pixels.
 export function mix(parts) {

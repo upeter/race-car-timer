@@ -120,6 +120,11 @@
       color: var(--muted); font: 800 15px/1 var(--cond); letter-spacing: 0.08em; }
     .seg button[aria-pressed="true"] { background: var(--white); color: var(--bg); }
     .seg button:disabled { background: #1a1a1d; color: #44444a; }
+    .cooldown { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card); }
+    .cooldown .stepper { flex: none; }
+    .cooldown-words { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .cooldown label { font: 600 14px/1.1 var(--cond); letter-spacing: 0.14em; text-transform: uppercase; }
+    .cooldown p { margin: 0; font: 400 13px/1.4 var(--body); color: var(--muted); }
     .win-text { margin: 0; padding-right: 56px; font: 400 13px/1.4 var(--body); color: var(--text); }
 
     /* Ready. */
@@ -128,14 +133,12 @@
     .lights { display: flex; justify-content: center; gap: 8px; padding: 4px 0; }
     .lights i { width: 24px; height: 24px; border-radius: 50%; background: #2a0605;
       border: 3px solid #1a1a1d; }
-    #settings { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px;
-      background: var(--card); }
-    #settings .row, .tune { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+    .tune { display: flex; align-items: center; gap: 10px; min-height: 44px; }
     .tune { padding: 0 12px; background: var(--card); }
-    #settings label, .tune label { flex: none; width: 9.5em; font: 600 15px/1.1 var(--cond);
+    .tune label { flex: none; width: 9.5em; font: 600 15px/1.1 var(--cond);
       letter-spacing: 0.06em; text-transform: uppercase; }
-    #settings input, .tune input { flex: 1; min-width: 0; accent-color: var(--red); }
-    #settings span, .tune span { width: 3.5em; text-align: right; font: 800 16px/1 var(--cond); }
+    .tune input { flex: 1; min-width: 0; accent-color: var(--red); }
+    .tune span { width: 3.5em; text-align: right; font: 800 16px/1 var(--cond); }
 
     /* Practice and Race: the results sit at the bottom, over the part of the
        picture that shows only what the phone stands on. */
@@ -297,6 +300,17 @@
           <p id="win-text" class="win-text"></p>
         </div>
       </div>
+      <div class="cooldown">
+        <div class="stepper">
+          <button id="cooldown-down" aria-label="Shorter cooldown">−</button>
+          <input id="cooldown" type="number" min="1" max="30" step="0.5" inputmode="decimal" aria-describedby="cooldown-text">
+          <button id="cooldown-up" aria-label="Longer cooldown">+</button>
+        </div>
+        <div class="cooldown-words">
+          <label for="cooldown">Cooldown after a crossing (s)</label>
+          <p id="cooldown-text">A car that stays in the gate does not count again for this time.</p>
+        </div>
+      </div>
       <button id="mode-next" class="wide">Next</button>
       <div class="links"><button id="mode-back" class="link">‹ Back</button></div>
     </div>
@@ -308,20 +322,7 @@
       <button id="start" class="wide big">Lights out</button>
       <div class="links">
         <button id="edit-setup" class="link">Edit setup</button>
-        <button id="settings-toggle" class="link" aria-expanded="false" aria-controls="settings">Settings</button>
         <button id="clear-setup" class="link">Clear</button>
-      </div>
-      <div id="settings" hidden>
-        <div class="row">
-          <label for="tolerance">Colour tolerance</label>
-          <input id="tolerance" type="range" min="5" max="40" step="1">
-          <span id="tolerance-value"></span>
-        </div>
-        <div class="row">
-          <label for="min-lap">Minimum lap</label>
-          <input id="min-lap" type="range" min="0.5" max="10" step="0.5">
-          <span id="min-lap-value"></span>
-        </div>
       </div>
     </div>
 

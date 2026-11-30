@@ -8,7 +8,8 @@ import {
   createZoneReader,
   zoomRange,
 } from './camera.js';
-import { averageFrames, calibrateCar, hueAround } from './calibrate.js';
+import { averageFrames, calibrateCar, labAround } from './calibrate.js';
+import { labImage } from './color.js';
 import { matchLevels, presence } from './detector.js';
 import {
   createSession,
@@ -53,7 +54,9 @@ const RUN_STAGE_HEIGHT = '100dvh';
 const FPS_WINDOW_SECONDS = 1;
 const PICTURE_CHANGED =
   'The camera picture changed. Capture the empty track and add the cars again.';
-const TOLERANCE_CHANGED = 'Colour tolerance changed. Add the cars again.';
+const MIN_COOLDOWN = 1;
+const MAX_COOLDOWN = 30;
+const COOLDOWN_STEP = 0.5;
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -78,6 +81,7 @@ let readZone = null;
 let stopFrames = null;
 let lastTime = 0;
 let levels = [];
+let baselineLab = null; // { baseline, lab }: the empty track as Lab values
 let collector = null; // { frames, count, resolve }: frames wanted by a capture
 let capturing = false; // a capture is pending: the setup buttons are off
 let offerTap = false; // the camera missed a sticker: offer to tap it
@@ -263,7 +267,17 @@ function handleFrame(time) {
     }
   }
 
-  levels = matchLevels(image.data, setup.cars, setup.settings.tolerance);
+  if (setup.baseline === null || setup.cars.length === 0) {
+    levels = [];
+  } else {
+    if (baselineLab?.baseline !== setup.baseline) {
+      baselineLab = {
+        baseline: setup.baseline,
+        lab: labImage(setup.baseline.data),
+      };
+    }
+    levels = matchLevels(image.data, baselineLab.lab, setup.cars);
+  }
 
   if (session === null) {
     updateMeters();
@@ -411,6 +425,7 @@ function updateButtons() {
     button.disabled = capturing;
   }
   $('lap-target').disabled = capturing;
+  $('cooldown').disabled = capturing;
   if (capturing) return;
   const canAdd = baseline !== null && cars.length < MAX_CARS;
   $('zone-next').disabled = zone === null;
@@ -460,10 +475,7 @@ function renderSetup(hint) {
   }
   $('win-text').textContent = winText(settings);
 
-  $('tolerance').value = settings.tolerance;
-  $('tolerance-value').textContent = `±${settings.tolerance}°`;
-  $('min-lap').value = settings.minLapTime;
-  $('min-lap-value').textContent = `${settings.minLapTime} s`;
+  $('cooldown').value = settings.cooldown;
 
   $('cars').replaceChildren(...cars.map((car, index) => carItem(car, index, true)));
   $('grid').replaceChildren(...cars.map((car, index) => carItem(car, index, false)));
@@ -593,7 +605,6 @@ $('add-car').addEventListener('click', async () => {
     calibrateCar({
       baseline: setup.baseline.data,
       frame: image.data,
-      tolerance: setup.settings.tolerance,
       existingCars: setup.cars,
     }),
   );
@@ -619,7 +630,7 @@ async function handleTap(point) {
     renderSetup();
     return;
   }
-  const hue = hueAround(
+  const lab = labAround(
     image.data,
     image.width,
     image.height,
@@ -627,7 +638,7 @@ async function handleTap(point) {
     Math.floor(zy * image.height),
     TAP_RADIUS,
   );
-  if (hue === null) {
+  if (lab === null) {
     setHint('No colour found at that point. Tap the middle of the sticker.');
     return;
   }
@@ -635,9 +646,8 @@ async function handleTap(point) {
     calibrateCar({
       baseline: setup.baseline.data,
       frame: image.data,
-      tolerance: setup.settings.tolerance,
       existingCars: setup.cars,
-      hue,
+      lab,
     }),
   );
 }
@@ -724,25 +734,24 @@ $('laps-up').addEventListener('click', () => {
   setLapTarget(setup.settings.lapTarget + 1);
 });
 
-$('settings-toggle').addEventListener('click', () => {
-  const open = $('settings').hidden;
-  $('settings').hidden = !open;
-  $('settings-toggle').setAttribute('aria-expanded', String(open));
-});
-
-// While dragging, only the label changes.
-$('tolerance').addEventListener('input', () => {
-  $('tolerance-value').textContent = `±${$('tolerance').value}°`;
-});
-
-// The cars were calibrated at the old tolerance, so they are removed.
-$('tolerance').addEventListener('change', () => {
-  const tolerance = Number($('tolerance').value);
-  if (tolerance === setup.settings.tolerance) return;
-  setup.settings.tolerance = tolerance;
-  setup.cars = [];
+function setCooldown(value) {
+  const steps = Math.round((Number.isFinite(value) ? value : 5) / COOLDOWN_STEP);
+  setup.settings.cooldown = Math.min(
+    MAX_COOLDOWN,
+    Math.max(MIN_COOLDOWN, steps * COOLDOWN_STEP),
+  );
   save();
-  renderSetup(TOLERANCE_CHANGED);
+  renderSetup();
+}
+
+$('cooldown').addEventListener('change', () => {
+  setCooldown(Number($('cooldown').value));
+});
+$('cooldown-down').addEventListener('click', () => {
+  setCooldown(setup.settings.cooldown - COOLDOWN_STEP);
+});
+$('cooldown-up').addEventListener('click', () => {
+  setCooldown(setup.settings.cooldown + COOLDOWN_STEP);
 });
 
 // While dragging, the picture follows the slider.
@@ -765,12 +774,6 @@ $('zoom').addEventListener('change', async () => {
   }
 });
 
-$('min-lap').addEventListener('input', () => {
-  setup.settings.minLapTime = Number($('min-lap').value);
-  $('min-lap-value').textContent = `${setup.settings.minLapTime} s`;
-  save();
-});
-
 $('clear-setup').addEventListener('click', () => {
   cancelCapture();
   clearSetup();
@@ -781,12 +784,12 @@ $('clear-setup').addEventListener('click', () => {
 // ---- Practice and Race ----------------------------------------------------
 
 function newSession() {
-  const { mode, lapTarget, minLapTime, winBy } = setup.settings;
+  const { mode, lapTarget, cooldown, winBy } = setup.settings;
   session = createSession({
     mode,
     carCount: setup.cars.length,
     lapTarget,
-    minLapTime,
+    minLapTime: cooldown,
     winBy,
   });
   frozenTime = null;

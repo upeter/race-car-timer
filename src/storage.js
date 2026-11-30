@@ -1,8 +1,7 @@
 const KEY = 'race-car-timer-setup';
 
 export const DEFAULT_SETTINGS = {
-  tolerance: 15,
-  minLapTime: 2,
+  cooldown: 5, // seconds after a crossing in which the car does not count again
   mode: 'practice',
   lapTarget: 10,
   winBy: 'finish',
@@ -10,6 +9,14 @@ export const DEFAULT_SETTINGS = {
 };
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+
+const isCar = (car) =>
+  Boolean(car) &&
+  Array.isArray(car.lab) &&
+  car.lab.length === 3 &&
+  car.lab.every(isNumber) &&
+  isNumber(car.radius) &&
+  isNumber(car.threshold);
 
 export function serializeSetup(setup) {
   const { baseline } = setup;
@@ -37,17 +44,13 @@ export function deserializeSetup(text) {
       raw.baseline && isNumber(raw.baseline.width) && isNumber(raw.baseline.height)
         ? { ...raw.baseline, data: Uint8ClampedArray.from(raw.baseline.data) }
         : null;
-    const cars = baseline
-      ? raw.cars.filter(
-          (car) => car && isNumber(car.hue) && isNumber(car.threshold),
-        )
-      : [];
-    return {
-      zone: raw.zone ?? null,
-      baseline,
-      cars,
-      settings: { ...DEFAULT_SETTINGS, ...raw.settings },
-    };
+    // Cars saved before the colour was learned as Lab have no `lab`.
+    const cars = baseline ? raw.cars.filter(isCar) : [];
+    const settings = { ...DEFAULT_SETTINGS };
+    for (const key of Object.keys(DEFAULT_SETTINGS)) {
+      if (key in raw.settings) settings[key] = raw.settings[key];
+    }
+    return { zone: raw.zone ?? null, baseline, cars, settings };
   } catch {
     return null;
   }

@@ -13,8 +13,8 @@ const setup = {
     width: 2,
     height: 1,
   },
-  cars: [{ name: 'Car 1', hue: 329, threshold: 0.03, noiseFloor: 0 }],
-  settings: { tolerance: 15, minLapTime: 2, mode: 'race', lapTarget: 10, zoom: 2, winBy: 'finish' },
+  cars: [{ name: 'Car 1', lab: [47, 60, 35], radius: 30, color: '#d0353c', threshold: 0.03 }],
+  settings: { cooldown: 4.5, mode: 'race', lapTarget: 10, zoom: 2, winBy: 'finish' },
 };
 
 test('a setup survives a round trip', () => {
@@ -36,21 +36,35 @@ test('invalid text gives null', () => {
 });
 
 test('missing settings fall back to the defaults', () => {
-  const text = JSON.stringify({ zone: null, cars: [], settings: { tolerance: 20 } });
+  const text = JSON.stringify({ zone: null, cars: [], settings: { lapTarget: 20 } });
   assert.deepEqual(deserializeSetup(text).settings, {
     ...DEFAULT_SETTINGS,
-    tolerance: 20,
+    lapTarget: 20,
   });
 });
 
-test('cars without a numeric hue or threshold are dropped', () => {
+test('a setup saved with a minimum lap gets the default cooldown', () => {
+  const text = JSON.stringify({
+    zone: null,
+    cars: [],
+    settings: { tolerance: 15, minLapTime: 2, mode: 'race' },
+  });
+  const { settings } = deserializeSetup(text);
+  assert.equal(settings.cooldown, 5);
+  assert.equal('minLapTime' in settings, false);
+  assert.equal('tolerance' in settings, false);
+});
+
+test('cars without a Lab colour, radius or threshold are dropped', () => {
   const text = JSON.stringify({
     zone: null,
     baseline: { data: [1, 2, 3, 255], width: 1, height: 1 },
     cars: [
-      { name: 'a', hue: 10, threshold: 0.1, noiseFloor: 0 },
-      { name: 'b', hue: '10', threshold: 0.1 },
-      { name: 'c', hue: 10 },
+      { name: 'a', lab: [50, 10, 10], radius: 20, threshold: 0.1 },
+      { name: 'b', hue: 10, threshold: 0.1, noiseFloor: 0 },
+      { name: 'c', lab: [50, 10], radius: 20, threshold: 0.1 },
+      { name: 'd', lab: [50, 10, 10], threshold: 0.1 },
+      { name: 'e', lab: [50, 10, 10], radius: 20 },
       null,
     ],
     settings: {},
@@ -65,7 +79,7 @@ test('a baseline without a numeric size is dropped, and so are the cars', () => 
   const text = JSON.stringify({
     zone: null,
     baseline: { data: [1, 2, 3, 255], width: 1 },
-    cars: [{ name: 'a', hue: 10, threshold: 0.1, noiseFloor: 0 }],
+    cars: [{ name: 'a', lab: [50, 10, 10], radius: 20, threshold: 0.1 }],
     settings: {},
   });
   const result = deserializeSetup(text);

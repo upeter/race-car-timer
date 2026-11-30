@@ -1,71 +1,69 @@
-export const MIN_SATURATION = 0.35;
-export const MIN_VALUE = 0.3;
+// Lightness counts less than colour in a distance, so a shadow changes it
+// little.
+export const L_WEIGHT = 0.3;
 
-export function rgbToHsv(r, g, b) {
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  let h = 0;
-  if (delta > 0) {
-    if (max === r) h = ((g - b) / delta) % 6;
-    else if (max === g) h = (b - r) / delta + 2;
-    else h = (r - g) / delta + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  return { h, s: max === 0 ? 0 : delta / max, v: max / 255 };
+// The round stickers, as printed. The camera sees them a little differently;
+// the palette only finds the sticker when a car is added.
+export const STICKER_PALETTE = [
+  { name: 'pink', rgb: [0xee, 0xc8, 0xc8] },
+  { name: 'blue', rgb: [0x45, 0x58, 0xa5] },
+  { name: 'yellow', rgb: [0xed, 0xdc, 0x50] },
+  { name: 'purple', rgb: [0xae, 0x78, 0xac] },
+  { name: 'orange', rgb: [0xd5, 0x84, 0x33] },
+  { name: 'green', rgb: [0x52, 0xa0, 0x52] },
+  { name: 'red', rgb: [0xd0, 0x35, 0x3c] },
+];
+
+// sRGB channel (0–255) to linear light.
+const LINEAR = new Float32Array(256);
+for (let i = 0; i < 256; i++) {
+  const c = i / 255;
+  LINEAR[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-export function hueDistance(a, b) {
-  const d = Math.abs(a - b) % 360;
-  return d > 180 ? 360 - d : d;
+function labF(t) {
+  return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
 }
 
-export function circularMeanHue(hues) {
-  let x = 0;
-  let y = 0;
-  for (const hue of hues) {
-    const rad = (hue * Math.PI) / 180;
-    x += Math.cos(rad);
-    y += Math.sin(rad);
-  }
-  const mean = (Math.atan2(y, x) * 180) / Math.PI;
-  return (mean + 360) % 360;
+// Writes the CIELAB (D65) value of an sRGB colour to out[offset..offset+2].
+export function writeLab(r, g, b, out, offset) {
+  const lr = LINEAR[r];
+  const lg = LINEAR[g];
+  const lb = LINEAR[b];
+  const fx = labF((0.4124564 * lr + 0.3575761 * lg + 0.1804375 * lb) / 0.95047);
+  const fy = labF(0.2126729 * lr + 0.7151522 * lg + 0.072175 * lb);
+  const fz = labF((0.0193339 * lr + 0.119192 * lg + 0.9503041 * lb) / 1.08883);
+  out[offset] = 116 * fy - 16;
+  out[offset + 1] = 500 * (fx - fy);
+  out[offset + 2] = 200 * (fy - fz);
 }
 
-export function isSaturated(s, v) {
-  return s >= MIN_SATURATION && v >= MIN_VALUE;
+export function rgbToLab(r, g, b) {
+  const out = [0, 0, 0];
+  writeLab(r, g, b, out, 0);
+  return out;
 }
 
-// Fraction of the pixels in an RGBA buffer that are saturated and whose hue
-// is within `tolerance` degrees of `hue`.
-export function matchFraction(data, hue, tolerance) {
+// The Lab values of an RGBA buffer, three numbers per pixel. `out` is used
+// again when it has the right length.
+export function labImage(data, out = null) {
   const pixels = data.length / 4;
-  if (pixels === 0) return 0;
-  let count = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const { h, s, v } = rgbToHsv(data[i], data[i + 1], data[i + 2]);
-    if (isSaturated(s, v) && hueDistance(h, hue) <= tolerance) count++;
+  const lab =
+    out !== null && out.length === pixels * 3 ? out : new Float32Array(pixels * 3);
+  for (let p = 0; p < pixels; p++) {
+    writeLab(data[p * 4], data[p * 4 + 1], data[p * 4 + 2], lab, p * 3);
   }
-  return count / pixels;
+  return lab;
 }
 
-// Mean colour, as "#rrggbb", of the pixels that `matchFraction` counts.
-// Null when no pixel matches.
-export function meanMatchColor(data, hue, tolerance) {
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  let count = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    const { h, s, v } = rgbToHsv(data[i], data[i + 1], data[i + 2]);
-    if (!isSaturated(s, v) || hueDistance(h, hue) > tolerance) continue;
-    r += data[i];
-    g += data[i + 1];
-    b += data[i + 2];
-    count++;
-  }
-  if (count === 0) return null;
-  const hex = (sum) => Math.round(sum / count).toString(16).padStart(2, '0');
-  return `#${hex(r)}${hex(g)}${hex(b)}`;
+// Distance between the colours at a[i..i+2] and b[j..j+2].
+export function labDistanceAt(a, i, b, j) {
+  const dl = (a[i] - b[j]) * L_WEIGHT;
+  const da = a[i + 1] - b[j + 1];
+  const db = a[i + 2] - b[j + 2];
+  return Math.sqrt(dl * dl + da * da + db * db);
+}
+
+export function labDistance(p, q) {
+  return labDistanceAt(p, 0, q, 0);
 }

@@ -21,10 +21,13 @@ the address bar, and works offline once it has been opened online.
 
 - A phone fixed above the track, camera pointing straight down at the finish
   line.
-- A colour sticker on the roof of each car (maximum 4 cars), for example a
-  coloured sticky note. Use colours that differ clearly from each other and
-  from the floor. On a wood floor use pink, green and blue, not orange or
-  yellow.
+- Colour stickers on the roof of each car (maximum 4 cars), one colour per
+  car. The timer knows these round sticker colours: pink, blue, yellow,
+  purple, orange, green and red. Two stickers of the same colour on a car
+  are easier to see than one. Black does not work.
+- Colours that differ from the floor. On white paper all seven work; on a
+  wood floor orange and yellow are weak. If you can, do not race pink and
+  red together: a red sticker that moves fast looks pinkish.
 - Car bodies that do not have the colour of a sticker.
 - Good, even light.
 - Turn off auto-rotate before you mount the phone.
@@ -59,7 +62,10 @@ Setup is a wizard: one step per screen, with **Next** and **Back**.
    button **Camera missed it? Tap the sticker** appears: press it and tap the
    sticker in the picture.
 4. **Choose the session**: **Practice** or **Race** (with a number of laps, won by the first car to
-   finish or by the fastest lap).
+   finish or by the fastest lap). **Cooldown after a crossing** is the time
+   in which a car that crossed does not count again (5 s at first). Make it
+   longer when cars that stay in the gate get false laps; keep it shorter
+   than your fastest lap.
 5. **Grid is set**: check the cars and press **Lights out** to start.
 
 A stored setup opens on step 4, so every session starts by choosing practice
@@ -67,8 +73,9 @@ or race, the laps and the winner. **New race** and **Setup** on the race
 screen come back to it too. **Edit setup** goes back to step 1,
 **Clear** removes the zone, the empty-track picture and all cars.
 
-If a pass is not counted, add light or use a larger sticker first. Changing the
-colour tolerance in Settings removes the cars, so they must be added again.
+If a pass is not counted, add light or use a larger sticker first. The timer
+learns each sticker's colour when the car is added, so add the cars again
+when the light changes.
 
 ## Modes
 
