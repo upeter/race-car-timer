@@ -43,11 +43,12 @@ const COUNTDOWN_SECONDS = 3;
 const TAP_RADIUS = 2;
 const MIN_ZONE_SIZE = 0.03;
 // The camera's height on each setup step; the step panel takes the rest.
+// The session step has no camera: its options need the whole screen.
 const SETUP_STAGE_HEIGHTS = {
   zone: '50dvh',
   baseline: '50dvh',
   cars: '34dvh',
-  mode: '24dvh',
+  mode: null,
   ready: '24dvh',
 };
 const RUN_STAGE_HEIGHT = '100dvh';
@@ -185,9 +186,10 @@ function queueZoom(value) {
 // Sizes the stage to the video's aspect ratio. On the Setup screen it stays
 // above the panel, so the whole picture can be boxed and tapped.
 function layout() {
-  const { videoWidth, videoHeight } = video;
-  if (!videoWidth || !videoHeight) return;
   const height = session === null ? SETUP_STAGE_HEIGHTS[step] : RUN_STAGE_HEIGHT;
+  stage.hidden = height === null;
+  const { videoWidth, videoHeight } = video;
+  if (height === null || !videoWidth || !videoHeight) return;
   stage.style.aspectRatio = `${videoWidth} / ${videoHeight}`;
   stage.style.width = `min(100vw, calc(${height} * ${videoWidth / videoHeight}))`;
   overlay.width = videoWidth;
@@ -285,14 +287,29 @@ function handleFrame(time) {
   }
   updateCountdown(time);
   if (frozenTime === null) {
+    const before = fastestLap(session);
     const events = onFrame(session, presence(levels, setup.cars), time);
+    let tail = 0; // seconds until the beeps of this frame have ended
     for (const event of events) {
-      if (event.type === 'finish') beeper.beep(1320, 0.5);
-      else beeper.beep(880, 0.12);
+      const duration = event.type === 'finish' ? 0.5 : 0.12;
+      beeper.beep(event.type === 'finish' ? 1320 : 880, duration);
+      tail = Math.max(tail, duration);
     }
+    if (isNewFastestLap(before, fastestLap(session))) chimeFastestLap(tail);
     if (isRaceOver(session)) endRace(time);
   }
   renderRun(frozenTime ?? time);
+}
+
+function isNewFastestLap(before, after) {
+  if (after === null) return false;
+  return before === null || after.car !== before.car || after.time !== before.time;
+}
+
+// Two rising notes after the lap beep: a new fastest lap of the session.
+function chimeFastestLap(delay) {
+  beeper.beep(1175, 0.1, delay + 0.05);
+  beeper.beep(1568, 0.18, delay + 0.17);
 }
 
 // The baseline and the cars no longer fit the picture. Leaves the run
@@ -933,14 +950,15 @@ function runTag(now) {
   return `Lap ${Math.min(leaderLaps() + 1, lapTarget)}/${lapTarget}`;
 }
 
-function carCard(carIndex, position, now, fastest, gap) {
+// `seen`: the camera sees the car's sticker colour in the box now.
+function carCard(carIndex, position, now, fastest, gap, seen) {
   const car = setup.cars[carIndex];
   const stats = carStats(session, carIndex, now);
   const race = session.mode === 'race';
-  const card = element('div', 'card');
+  const card = element('div', seen ? 'card seen' : 'card');
+  card.style.setProperty('--car', carColor(car));
 
   const stripe = element('div', 'card-stripe');
-  stripe.style.background = carColor(car);
 
   const head = element('div', 'card-head');
   if (race) head.append(element('span', 'card-pos', String(position + 1)));
@@ -969,11 +987,12 @@ function carCard(carIndex, position, now, fastest, gap) {
 function renderLive(now) {
   const fastest = fastestLap(session);
   const carGaps = gaps(session);
+  const seen = presence(levels, setup.cars);
   $('run-tag').textContent = runTag(now);
   $('run-rule').hidden = !byFastestLap();
   $('run-clock').textContent = formatTime(sessionClock(now));
   const cards = standings(session).map((carIndex, position) =>
-    carCard(carIndex, position, now, fastest, carGaps[position]),
+    carCard(carIndex, position, now, fastest, carGaps[position], seen[carIndex]),
   );
   $('cards').classList.toggle('single', cards.length === 1);
   $('cards').replaceChildren(...cards);

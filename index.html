@@ -154,7 +154,10 @@
     .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .cards.single { grid-template-columns: minmax(0, 1fr); }
     .card { background: var(--row); min-width: 0; }
-    .card-stripe { height: 6px; }
+    .card-stripe { height: 6px; background: var(--car); }
+    /* The camera sees the car's sticker in the box: the stripe lights up. */
+    .card.seen { position: relative; z-index: 1; box-shadow: inset 0 0 0 2px var(--car); }
+    .card.seen .card-stripe { box-shadow: 0 0 14px 4px var(--car); }
     .card-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; }
     .card-pos { width: 24px; height: 24px; flex: none; display: grid; place-items: center;
       background: var(--white); color: var(--bg); font: 900 italic 16px/1 var(--cond); }

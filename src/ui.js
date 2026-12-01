@@ -40,15 +40,17 @@ export function createBeeper() {
       if (context === null) context = new AudioContext();
       if (context.state === 'suspended') context.resume().catch(() => {});
     },
-    beep(frequency = 880, duration = 0.12) {
+    // `delay` in seconds from now.
+    beep(frequency = 880, duration = 0.12, delay = 0) {
       if (context === null) return;
       const oscillator = context.createOscillator();
       const gain = context.createGain();
       oscillator.frequency.value = frequency;
       gain.gain.value = 0.3;
       oscillator.connect(gain).connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + duration);
+      const start = context.currentTime + delay;
+      oscillator.start(start);
+      oscillator.stop(start + duration);
     },
   };
 }
